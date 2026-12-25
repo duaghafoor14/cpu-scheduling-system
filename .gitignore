@@ -1,0 +1,10 @@
+build/
+data/
+*.db
+*.db-shm
+*.db-wal
+.vscode/
+.DS_Store
+*.exe
+*.o
+*.obj

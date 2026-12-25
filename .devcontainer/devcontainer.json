@@ -1,0 +1,15 @@
+{
+  "name": "OS Scheduling Studio",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {},
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y build-essential cmake",
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": { "label": "Scheduling Studio", "onAutoForward": "openPreview" }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-vscode.cpptools", "ms-vscode.cmake-tools"]
+    }
+  }
+}
