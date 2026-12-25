@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14192c">
+  <title>OS Scheduling Studio</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none"><rect x="8" y="8" width="20" height="20" rx="5" stroke="currentColor" stroke-width="2.4"/><rect x="13" y="13" width="10" height="10" rx="2" fill="currentColor"/><path d="M13 4v4m5-4v4m5-4v4M13 28v4m5-4v4m5-4v4M4 13h4m-4 5h4m-4 5h4m20-10h4m-4 5h4m-4 5h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </div>
+        <div><strong>Scheduling Studio</strong><small>OPERATING SYSTEMS LAB</small></div>
+      </div>
+      <div class="nav-label">WORKSPACE</div>
+      <nav id="navigation" aria-label="Main navigation"></nav>
+      <div class="sidebar-bottom">
+        <div class="environment"><span class="status-dot"></span><div><strong>Studio server</strong><small id="connection">Connecting</small></div></div>
+        <div class="sidebar-foot">OS LAB WORKSPACE <span>v1.0</span></div>
+      </div>
+    </aside>
+    <div class="main-area">
+      <header class="topbar">
+        <div class="crumb"><span>Workspace</span><span class="slash">/</span><strong id="crumb">Dashboard</strong></div>
+        <div class="top-status"><span class="status-dot"></span><span id="top-connection">Connecting</span></div>
+      </header>
+      <main id="content" tabindex="-1"><div class="empty">Loading workspace…</div></main>
+    </div>
+  </div>
+  <dialog id="process-dialog">
+    <form id="process-form">
+      <div class="dialog-head"><div><div class="eyebrow">WORKLOAD EDITOR</div><h2 id="dialog-title">Add process</h2></div><button type="button" class="icon-button" id="close-dialog" aria-label="Close">×</button></div>
+      <input type="hidden" name="id" value="0">
+      <label>Process name<input name="name" required maxlength="80" placeholder="e.g. File Review"></label>
+      <div class="form-grid">
+        <label>Arrival time<input name="arrival" type="number" min="0" max="10000" value="0" required></label>
+        <label>Burst time<input name="burst" type="number" min="1" max="10000" value="4" required></label>
+      </div>
+      <label>Priority<select name="priority"><option value="1">High · 1</option><option value="2" selected>Medium · 2</option><option value="3">Low · 3</option></select></label>
+      <div class="dialog-actions"><button type="button" class="button secondary" id="cancel-dialog">Cancel</button><button class="button primary" type="submit">Save process</button></div>
+    </form>
+  </dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
