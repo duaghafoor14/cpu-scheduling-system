@@ -23,7 +23,8 @@ const pages = [
 const algorithms = [
   ['FCFS','First Come, First Served','Select the earliest arrived ready process.','clock'],
   ['SJF','Shortest Job First','Select the ready process with the smallest burst.','sort'],
-  ['Priority','Priority Scheduling','Select the ready process with the highest priority.','layers']
+  ['Priority','Priority Scheduling','Select the ready process with the highest priority.','layers'],
+  ['RR','Round Robin','Rotate ready processes using a time quantum.','history']
 ];
 const colors = ['#6658d3','#148b83','#427bc0','#aa5d91','#a46724','#5665ac','#437c63'];
 const $ = id => document.getElementById(id);
@@ -32,6 +33,7 @@ const fmt = n => Number(n || 0).toFixed(2);
 const priorityLabel = n => ['','High','Medium','Low'][n] || 'Unknown';
 const priorityPill = n => '<span class="pill ' + priorityLabel(n).toLowerCase() + '">' + priorityLabel(n) + '</span>';
 let state = {processes:[],runs:[]}, comparison = [], page = 'dashboard', algorithm = 'FCFS', selectedRun = null;
+let quantum = 2, rrError = '';
 let toastTimer;
 function toast(message) {
   $('toast').textContent = message; $('toast').classList.add('show');
@@ -45,7 +47,12 @@ async function request(path, data) {
   return body;
 }
 async function refreshComparison() {
-  comparison = (await request('/api/compare')).schedules;
+  const data = await request('/api/compare?quantum=' + quantum);
+  comparison = data.schedules; rrError = data.rrError || '';
+}
+function quantumInput() {
+  return '<label class="quantum-field">Time quantum (units)<input type="number" min="1" max="10000" step="1" value="' +
+    quantum + '" data-action="quantum" aria-label="Round Robin time quantum"></label>';
 }
 async function updateState(data) {
   state = data || await request('/api/state');
@@ -70,19 +77,22 @@ function metric(label, value, note, symbol) {
 }
 function timeline(s) {
   if (!s || !s.segments.length) return '<div class="empty">Add processes to generate a timeline.</div>';
-  const cells = s.segments.map((t,i) => {
+  const shown = s.segments.slice(0,300);
+  const cells = shown.map((t,i) => {
     const length = t.end - t.start;
     const color = colors[Math.max(0,t.id-1)%colors.length];
     return '<div class="gantt-cell" style="flex:' + length + ' 0 0"><div class="segment ' +
       (t.id === 0 ? 'idle' : '') + '" style="' + (t.id ? 'background:' + color : '') +
       '" title="' + esc(t.name) + ' · ' + t.start + '–' + t.end + '">' +
       esc(t.id ? 'P' + t.id : 'Idle') + '</div><span class="tick">' + t.start + '</span>' +
-      (i === s.segments.length-1 ? '<span class="end-tick">' + t.end + '</span>' : '') + '</div>';
+      (i === shown.length-1 ? '<span class="end-tick">' + t.end + '</span>' : '') + '</div>';
   }).join('');
-  const legend = s.segments.map(t => '<span><i class="swatch" style="background:' +
+  const legend = [...new Map(s.segments.map(t => [t.id,t])).values()].map(t => '<span><i class="swatch" style="background:' +
     (t.id ? colors[Math.max(0,t.id-1)%colors.length] : '#c5ccda') + '"></i>' + esc(t.name) + '</span>').join('');
   return '<div class="timeline-scroll"><div class="gantt-track" style="min-width:' +
-    Math.max(360,s.segments.length*48) + 'px">' + cells + '</div></div><div class="legend">' + legend + '</div>';
+    Math.max(360,shown.length*48) + 'px">' + cells + '</div></div>' +
+    (shown.length < s.segments.length ? '<p class="subtle">Showing the first 300 timeline segments.</p>' : '') +
+    '<div class="legend">' + legend + '</div>';
 }
 function processTable(list, editable) {
   if (!list.length) return '<div class="empty">No processes yet. Add a process or load the sample workload.</div>';
@@ -126,16 +136,18 @@ function processesPage() {
     '<div class="notice">Arrival and burst are simulated time units. Burst must be at least 1. Editing this list leaves saved results unchanged.</div>';
 }
 function simulatorPage() {
-  return head('SCHEDULING ENGINE','Scheduling Simulator','Choose a non-preemptive algorithm and run it against the current workload.') +
+  return head('SCHEDULING ENGINE','Scheduling Simulator','Choose an algorithm and run it against the current workload.') +
     '<div class="algorithm-grid">' + algorithms.map(a =>
       '<button class="algorithm-card ' + (algorithm === a[0] ? 'selected' : '') + '" data-action="algorithm" data-value="' + a[0] +
       '" aria-pressed="' + (algorithm === a[0]) + '"><span class="algo-icon">' + icon(a[3]) + '</span><h3>' + a[0] +
       '</h3><p><strong>' + a[1] + '</strong><br>' + a[2] + '</p></button>').join('') + '</div>' +
     '<section class="panel"><div class="panel-head"><div><h2>Simulation input</h2><p class="subtle">The scheduler uses this workload for ' +
     algorithm + '.</p></div>' + button('Edit workload','go','edit','secondary','data-page="processes"') + '</div>' +
-    processTable(state.processes,false) + '<div class="actions" style="margin-top:18px">' +
+    (algorithm === 'RR' ? quantumInput() : '') + processTable(state.processes,false) + '<div class="actions" style="margin-top:18px">' +
     button('Run simulation','run','play','primary',state.processes.length ? '' : 'disabled') + '</div></section>' +
-    '<div class="notice">Once selected, a process runs to completion. A process can only be selected after its arrival. Ties use arrival time, then ID.</div>';
+    '<div class="notice">' + (algorithm === 'RR'
+      ? 'Round Robin runs each ready process for up to one quantum, then queues unfinished work at the back. Arrivals at the slice boundary enter before the preempted process.'
+      : 'Once selected, a process runs to completion. A process can only be selected after its arrival. Ties use arrival time, then ID.') + '</div>';
 }
 function resultsPage() {
   const s = runSchedule();
@@ -146,7 +158,7 @@ function resultsPage() {
     '<section class="panel"><div class="empty">No saved runs yet.</div><div class="actions">' +
     button('Open simulator','go','play','primary','data-page="simulator"') + '</div></section>';
   return head('SAVED OUTPUT','Simulation Results','Inspect the selected run and its calculated process metrics.',chooser) +
-    '<div class="metrics">' + metric('Algorithm',esc(s.algorithm),'Non-preemptive','sort') +
+    '<div class="metrics">' + metric('Algorithm',esc(s.algorithm),s.algorithm === 'RR' ? 'Quantum · ' + (s.quantum || 2) : 'Non-preemptive','sort') +
     metric('Avg. waiting',fmt(s.averageWaiting),'Time units','clock') +
     metric('Avg. turnaround',fmt(s.averageTurnaround),'Time units','history') +
     metric('CPU utilization',fmt(s.utilization)+'%','Simulated','cpu') + '</div>' +
@@ -162,8 +174,9 @@ function performancePage() {
     '<section class="panel"><div class="empty">Add a workload to compare algorithms.</div></section>';
   const best = Math.min(...comparison.map(s => s.averageWaiting));
   const max = Math.max(1,...comparison.map(s => s.averageWaiting));
-  return head('WORKLOAD ANALYSIS','Performance Analysis','Compare all three policies using the current process list.') +
+  return head('WORKLOAD ANALYSIS','Performance Analysis','Compare scheduling policies using the current process list.') +
     '<div class="notice">This comparison is recalculated from the current workload. All times and CPU utilization are simulated.</div>' +
+    quantumInput() + (rrError ? '<div class="notice">' + esc(rrError) + '</div>' : '') +
     '<section class="panel"><div class="panel-head"><div><h2>Average waiting time</h2><p class="subtle">Lower values indicate less waiting for this workload.</p></div></div>' +
     comparison.map(s => '<div class="bar-row"><strong>' + s.algorithm + '</strong><div class="bar-track"><div class="bar-fill" style="width:' +
       (100*s.averageWaiting/max) + '%"></div></div><span>' + fmt(s.averageWaiting) + '</span></div>').join('') +
@@ -217,13 +230,25 @@ document.addEventListener('click', async e => {
       await updateState(await request('/api/' + action,{})); render(); toast(action === 'sample' ? 'Sample loaded.' : 'Workload cleared.');
     } else if (action === 'run') {
       b.disabled = true;
-      await updateState(await request('/api/run',{algorithm}));
+      if (algorithm === 'RR' && !validQuantum()) { toast('Enter a valid time quantum.'); b.disabled = false; return; }
+      await updateState(await request('/api/run',{algorithm,quantum}));
       selectedRun = state.runs[0].id; navigate('results'); toast('Simulation saved.');
     }
   } catch (error) { toast(error.message); b.disabled = false; }
 });
-document.addEventListener('change', e => {
+function validQuantum() {
+  const input = document.querySelector('[data-action="quantum"]');
+  if (!input) return true;
+  if (!input.checkValidity() || !Number.isInteger(Number(input.value)) || !input.value) return false;
+  quantum = Number(input.value); return true;
+}
+document.addEventListener('change', async e => {
   if (e.target.dataset.action === 'select-run') { selectedRun = Number(e.target.value); render(); }
+  if (e.target.dataset.action === 'quantum') {
+    if (!validQuantum()) { toast('Quantum must be an integer from 1 to 10000.'); e.target.value = quantum; return; }
+    try { await refreshComparison(); if (page === 'performance') render(); }
+    catch (error) { toast(error.message); }
+  }
 });
 $('process-form').addEventListener('submit', async e => {
   e.preventDefault();

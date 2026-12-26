@@ -76,13 +76,19 @@ int main(int argc, char** argv) {
         server.Get("/api/state", [&](const auto&, auto& res) {
             respond(res, [&] { std::lock_guard<std::mutex> lock(mutex); return stateJson(db); });
         });
-        server.Get("/api/compare", [&](const auto&, auto& res) {
+        server.Get("/api/compare", [&](const auto& req, auto& res) {
             respond(res, [&] {
+                int quantum = req.has_param("quantum") ? number(req, "quantum", 1, 10000) : 2;
                 std::lock_guard<std::mutex> lock(mutex);
                 auto processes = db.processes();
-                return "{\"schedules\":[" + scheduleJson(scheduleProcesses(processes, "FCFS")) + ","
+                std::string result = "{\"schedules\":[" + scheduleJson(scheduleProcesses(processes, "FCFS")) + ","
                     + scheduleJson(scheduleProcesses(processes, "SJF")) + ","
-                    + scheduleJson(scheduleProcesses(processes, "Priority")) + "]}";
+                    + scheduleJson(scheduleProcesses(processes, "Priority"));
+                try {
+                    return result + "," + scheduleJson(scheduleProcesses(processes, "RR", quantum)) + "]}";
+                } catch (const std::invalid_argument& e) {
+                    return result + "],\"rrError\":" + jsonString(e.what()) + "}";
+                }
             });
         });
         server.Post("/api/process", [&](const auto& req, auto& res) {
@@ -130,7 +136,9 @@ int main(int argc, char** argv) {
                 std::lock_guard<std::mutex> lock(mutex);
                 auto processes = db.processes();
                 if (processes.empty()) throw std::invalid_argument("Add at least one process first.");
-                auto schedule = scheduleProcesses(processes, req.get_param_value("algorithm"));
+                auto algo = req.get_param_value("algorithm");
+                int quantum = algo == "RR" ? number(req, "quantum", 1, 10000) : 2;
+                auto schedule = scheduleProcesses(processes, algo, quantum);
                 db.saveRun(scheduleJson(schedule));
                 return stateJson(db);
             });

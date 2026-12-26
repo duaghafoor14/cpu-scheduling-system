@@ -29,6 +29,21 @@ int main() {
         try { scheduleProcesses({{1,"Bad",0,0,1}},"FCFS"); }
         catch (const std::invalid_argument&) { rejected = true; }
         check(rejected,"Invalid burst rejected");
+        auto rr = scheduleProcesses({{1,"A",0,5,1},{2,"B",1,3,3},{3,"C",2,1,2}},"RR",2);
+        std::vector<int> order;
+        for (const auto& slice : rr.segments) order.push_back(slice.processId);
+        check(order == std::vector<int>({1,2,3,1,2,1}),"RR arrival and rotation order");
+        check(rr.quantum == 2 && rr.finish == 9 && close(rr.utilization,100),"RR quantum and utilization");
+        check(rr.results[0].process.id == 3 && rr.results[0].waiting == 2 &&
+              rr.results[0].turnaround == 3,"RR waiting includes all interruptions");
+        check(rr.results[2].process.id == 1 && rr.results[2].waiting == 4,"RR completion metrics");
+        auto rrIdle = scheduleProcesses({{1,"A",3,1,2},{2,"B",7,2,1}},"RR",5);
+        check(rrIdle.segments.size() == 4 && rrIdle.segments[0].processId == 0 &&
+              rrIdle.segments[2].start == 4 && rrIdle.segments[2].end == 7,"RR idle intervals");
+        rejected = false;
+        try { scheduleProcesses(p,"RR",0); }
+        catch (const std::invalid_argument&) { rejected = true; }
+        check(rejected,"Invalid quantum rejected");
         check(scheduleProcesses({},"FCFS").results.empty(),"Empty input");
         std::cout << "All scheduler tests passed.\n";
     } catch (const std::exception& e) {

@@ -27,6 +27,7 @@ struct Segment {
 
 struct Schedule {
     std::string algorithm;
+    int quantum = 0; // Used only by Round Robin.
     std::vector<Result> results;
     std::vector<Segment> segments;
     double averageWaiting = 0;
@@ -36,7 +37,7 @@ struct Schedule {
     int finish = 0;
 };
 
-// Non-preemptive, single CPU simulation. Equal choices use arrival then ID.
-Schedule scheduleProcesses(const std::vector<Process>& processes, const std::string& algorithm);
+// Single CPU simulation. Round Robin uses a positive time quantum.
+Schedule scheduleProcesses(const std::vector<Process>& processes, const std::string& algorithm, int quantum = 2);
 std::string scheduleJson(const Schedule& schedule);
 std::string jsonString(const std::string& value);

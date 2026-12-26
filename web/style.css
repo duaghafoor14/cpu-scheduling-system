@@ -113,6 +113,9 @@ dialog form{display:grid;gap:16px}
 #toast{position:fixed;right:20px;bottom:20px;z-index:5;background:#242a42;color:white;border-radius:10px;padding:12px 17px;font-size:13px;box-shadow:0 7px 20px #171c3133;display:none;max-width:calc(100vw - 40px)}
 #toast.show{display:block}
 .select-run{max-width:280px}
+.quantum-field{max-width:220px;margin:0 0 18px}
+.algorithm-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:900px){.algorithm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .gantt-track{display:flex;gap:2px;padding:4px 12px 21px 0}
 .gantt-cell{position:relative;min-width:42px}
 .gantt-cell .segment{height:49px;border-radius:5px;white-space:nowrap}
